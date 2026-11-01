@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual Environment
+.venv/
+env/
+venv/
+ENV/
+
+# Configuration and Secrets
+.env
+.env.local
+
+# LiveKit Standalone Server Binary
+server/bin/
+
+# Temporary logs & cache
+*.log
+.cache/
+
+# Audio Recordings
+/recordings/
+/backend/recordings/
+*.wav
+
+# Reference Pipecat Repository (External Subsystem)
+voice_system_with_pipecat/
+recordings*
