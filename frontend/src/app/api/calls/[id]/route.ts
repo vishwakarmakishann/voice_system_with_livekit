@@ -34,6 +34,11 @@ export async function GET(
         session_id,
         room_name,
         caller_identity,
+        COALESCE(call_type, 'web_console') as call_type,
+        caller_phone,
+        merchant_id,
+        merchant_name,
+        sip_call_id,
         CASE 
           WHEN status = 'completed' THEN 'ended'
           WHEN status = 'active' THEN 'in-progress'

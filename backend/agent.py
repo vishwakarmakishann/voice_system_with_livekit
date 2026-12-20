@@ -56,6 +56,11 @@ from db.session import init_db, async_session_scope, dispose_async_engine
 from db.repository import CallRepository
 from db_listener import VoiceDatabaseListener
 from audio_recorder import CallAudioRecorder
+from telephony import (
+    TelephonyIngressInfo,
+    extract_telephony_ingress,
+    resolve_caller_identity,
+)
 
 logger = logging.getLogger("voice_agent")
 
@@ -103,23 +108,42 @@ async def entrypoint(ctx: JobContext):
     logger.info(f"Connecting to room: {room_name}")
     await ctx.connect(auto_subscribe=AutoSubscribe.AUDIO_ONLY)
 
+    # 0. Telephony Ingress & Merchant Identity Resolution
+    ingress_info = extract_telephony_ingress(ctx.room)
+    merchant_profile = None
+    if ingress_info.clean_phone_digits:
+        try:
+            merchant_profile = await resolve_caller_identity(ingress_info.clean_phone_digits)
+        except Exception as ex:
+            logger.warning(f"Merchant resolution warning: {ex}")
+
     # Resolve caller identity and unique session ID
-    caller_identity = "caller"
-    if ctx.room and ctx.room.remote_participants:
+    caller_identity = ingress_info.caller_phone or "caller"
+    if not ingress_info.caller_phone and ctx.room and ctx.room.remote_participants:
         caller_identity = next(iter(ctx.room.remote_participants.values())).identity
     session_id = f"call_{int(time.time())}_{uuid.uuid4().hex[:6]}"
 
-    # Initialize asynchronous PostgreSQL database listener
+    # Initialize asynchronous PostgreSQL database listener with telephony metadata
     db_listener = VoiceDatabaseListener(
         session_id=session_id,
         room_name=room_name,
         caller_identity=caller_identity,
+        call_type=ingress_info.call_type,
+        caller_phone=ingress_info.caller_phone,
+        merchant_id=merchant_profile.merchant_id if merchant_profile else None,
+        merchant_name=merchant_profile.merchant_name if merchant_profile else ingress_info.caller_name,
+        sip_call_id=ingress_info.sip_call_id,
     )
     db_listener.on_session_started(
         stt_provider=os.getenv("STT_PROVIDER", "deepgram"),
         llm_provider=os.getenv("LLM_PROVIDER", "groq"),
         tts_provider=os.getenv("TTS_PROVIDER", "deepgram"),
         vad_provider=os.getenv("VAD_PROVIDER", "silero"),
+        call_type=ingress_info.call_type,
+        caller_phone=ingress_info.caller_phone,
+        merchant_id=merchant_profile.merchant_id if merchant_profile else None,
+        merchant_name=merchant_profile.merchant_name if merchant_profile else ingress_info.caller_name,
+        sip_call_id=ingress_info.sip_call_id,
     )
 
     # Multi-track audio recorder for complete session playback
@@ -159,10 +183,29 @@ async def entrypoint(ctx: JobContext):
                     logger.debug(f"Data broadcast failed: {ex}")
             asyncio.create_task(_publish())
 
+    # Broadcast telephony ingress packet so UI immediately displays caller/merchant details
+    send_data_packet({
+        "type": "telephony_ingress",
+        "is_sip_call": ingress_info.is_sip_call,
+        "call_type": ingress_info.call_type,
+        "caller_phone": ingress_info.caller_phone,
+        "merchant_id": merchant_profile.merchant_id if merchant_profile else None,
+        "merchant_name": merchant_profile.merchant_name if merchant_profile else ingress_info.caller_name,
+        "business_name": merchant_profile.business_name if merchant_profile else None,
+    })
+
     # 1. Dynamically load persona instructions and pipeline components with loud terminal and UI error propagation
     prewarmed_vad = ctx.proc.userdata.get("vad") if hasattr(ctx, "proc") else None
     try:
-        persona = get_agent_persona()
+        caller_context = merchant_profile.to_prompt_context() if merchant_profile else None
+        custom_greeting = None
+        if merchant_profile:
+            primary_device = merchant_profile.devices[0].device_model if merchant_profile.devices else "POS machine"
+            custom_greeting = f"Hello {merchant_profile.to_greeting_name()}, welcome to Mswipe Support! How can I assist you with your {primary_device} today?"
+        elif ingress_info.is_sip_call:
+            custom_greeting = "Hello, welcome to Mswipe Support! How may I assist you with your POS machine today?"
+
+        persona = get_agent_persona(caller_context=caller_context, custom_greeting=custom_greeting)
         stt = get_stt()
         llm = get_llm()
         tts = get_tts()
@@ -426,8 +469,21 @@ async def entrypoint(ctx: JobContext):
 
         @ctx.room.on("data_received")
         def on_data_received(dp: rtc.DataPacket):
-            """Handle incoming text packets from client (e.g. text chat input or test prompt chip)."""
+            """Handle incoming text packets from client or telephony DTMF signals."""
             try:
+                # 1. Telephony DTMF signals (digit press from telephone keypad)
+                if getattr(dp, "topic", "") == "lk.sip.dtmf" or hasattr(dp, "sip_dtmf"):
+                    digit = getattr(dp, "sip_dtmf", None)
+                    if digit:
+                        key = getattr(digit, "digit", str(digit))
+                        logger.info(f"🔢 [Telephony DTMF] Keypad digit received: {key}")
+                        session.history.add_message(
+                            role="user",
+                            content=f"[Caller pressed telephone keypad: {key}]",
+                        )
+                        asyncio.create_task(session.generate_reply(user_input=f"[Caller pressed {key}]"))
+                        return
+
                 data = json.loads(dp.data.decode("utf-8"))
                 if "text" in data:
                     user_text = data["text"].strip()

@@ -109,6 +109,37 @@ async def end_call(context: RunContext) -> str:
     return "Goodbye! Have a great day!"
 
 
+@function_tool
+async def transfer_to_helpdesk(context: RunContext, reason: str = "Merchant requested human support executive") -> str:
+    """Transfer the caller to an Mswipe human support executive / helpdesk.
+
+    Call this tool when:
+    - The merchant explicitly asks to speak to a person, representative, human executive, supervisor, or helpdesk.
+    - An issue cannot be resolved by the automated assistant and requires human escalation.
+
+    Args:
+        reason: The operational reason for transferring the call to a human executive.
+    """
+    import os
+    logger.info("⚡ Tool executed: transfer_to_helpdesk (reason: %s)", reason)
+    helpdesk_number = os.getenv("HELPDESK_PHONE_NUMBER", "1800 102 2699")
+
+    try:
+        from telephony import transfer_sip_call
+        room = getattr(context.session, "_room", None)
+        if room:
+            for identity, p in room.remote_participants.items():
+                attrs = getattr(p, "attributes", {}) or {}
+                if "sip." in "".join(attrs.keys()) or "sip" in room.name.lower():
+                    dest = os.getenv("HELPDESK_SIP_DESTINATION", helpdesk_number)
+                    asyncio.create_task(transfer_sip_call(room.name, identity, dest))
+                    return f"Transferring your call to our support executive at {helpdesk_number}. Please stay on the line."
+    except Exception as e:
+        logger.warning("SIP transfer execution warning: %s", e)
+
+    return f"I am routing your call to our Mswipe merchant support helpdesk at {helpdesk_number}. Please hold on."
+
+
 def get_default_tools() -> list:
     """Return the list of default registered function tools."""
-    return [get_current_time, lookup_weather, end_call]
+    return [get_current_time, lookup_weather, end_call, transfer_to_helpdesk]

@@ -64,6 +64,9 @@ export async function GET(request: NextRequest) {
     if (search) {
       conditions.push(`(
         session_id ILIKE $${paramIndex} OR 
+        caller_phone ILIKE $${paramIndex} OR 
+        merchant_id ILIKE $${paramIndex} OR 
+        merchant_name ILIKE $${paramIndex} OR 
         stt_provider ILIKE $${paramIndex} OR 
         llm_provider ILIKE $${paramIndex} OR 
         tts_provider ILIKE $${paramIndex}
@@ -111,6 +114,11 @@ export async function GET(request: NextRequest) {
         session_id,
         room_name,
         caller_identity,
+        COALESCE(call_type, 'web_console') as call_type,
+        caller_phone,
+        merchant_id,
+        merchant_name,
+        sip_call_id,
         CASE 
           WHEN status = 'completed' THEN 'ended'
           WHEN status = 'active' THEN 'in-progress'

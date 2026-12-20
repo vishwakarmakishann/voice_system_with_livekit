@@ -28,6 +28,9 @@ class VoiceCallSessionRecord(Base, TimestampMixin):
         Index("ix_voice_call_caller_identity", "caller_identity"),
         Index("ix_voice_call_status", "status"),
         Index("ix_voice_call_started_at", "started_at"),
+        Index("ix_voice_call_call_type", "call_type"),
+        Index("ix_voice_call_caller_phone", "caller_phone"),
+        Index("ix_voice_call_merchant_id", "merchant_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -35,6 +38,13 @@ class VoiceCallSessionRecord(Base, TimestampMixin):
     room_name: Mapped[str] = mapped_column(String(255), nullable=False)
     caller_identity: Mapped[str] = mapped_column(String(255), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="active")
+
+    # Telephony & Caller Identity
+    call_type: Mapped[str] = mapped_column(String(32), nullable=False, default="web_console")
+    caller_phone: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    merchant_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    merchant_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    sip_call_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     # Pipeline Model Providers
     stt_provider: Mapped[str | None] = mapped_column(String(64), nullable=True)

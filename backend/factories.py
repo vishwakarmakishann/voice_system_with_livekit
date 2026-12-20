@@ -19,13 +19,20 @@ class AgentPersona:
     greeting: str
 
 
-def get_agent_persona() -> AgentPersona:
-    """Load agent persona configuration from dedicated prompt file or environment."""
+def get_agent_persona(
+    caller_context: Optional[str] = None,
+    custom_greeting: Optional[str] = None,
+) -> AgentPersona:
+    """Load agent persona configuration with dynamic caller context injection."""
     instructions = load_system_prompt()
+    if caller_context:
+        instructions = f"{instructions}\n\n# Dynamic Caller Information:\n{caller_context}"
+
+    greeting = custom_greeting or os.getenv("AGENT_GREETING", "Hello! How can I help you today?")
     return AgentPersona(
         name=os.getenv("AGENT_NAME", "VoiceBot"),
         instructions=instructions,
-        greeting=os.getenv("AGENT_GREETING", "Hello! How can I help you today?"),
+        greeting=greeting,
     )
 
 

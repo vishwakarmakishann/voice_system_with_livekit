@@ -34,9 +34,9 @@ This document tracks the end-to-end migration of the company voice IVR system (A
 - [x] **Removal of Misleading Heuristics**: Loader strictly raises `FileNotFoundError` on missing prompt; post-call intelligence never guesses half-info.
 - [x] **Deep Post-Call Diagnostics & Analytics**: PostgreSQL schema and repository capturing `user_satisfaction`, `dissatisfaction_reason`, `resolution_status`, `unresolved_reason`, and `error_details`.
 - [x] **Dual-Track WAV Call Recording**: Automatically records both caller and agent tracks with deduplication and web playback.
-- [ ] **LiveKit SIP Inbound Trunk Configuration**: Configure LiveKit SIP dispatch rules to handle inbound telephone calls from carrier trunks.
-- [ ] **Caller Identity & Phone Number Resolution**: Extract `sip.phoneNumber` and `sip.callID` from participant metadata and resolve merchant profile.
-- [ ] **Outbound SIP Dialing Engine**: Ability for the agent to initiate outbound calls via LiveKit SIP dispatch.
+- [x] **LiveKit SIP Inbound Trunk Configuration**: Configure LiveKit SIP dispatch rules to handle inbound telephone calls from carrier trunks (`server/sip-config.example.yaml`).
+- [x] **Caller Identity & Phone Number Resolution**: Extract `sip.phoneNumber` and `sip.callID` from participant metadata and resolve merchant profile (`backend/telephony/ingress.py`, `backend/telephony/resolution.py`, `backend/agent.py`).
+- [x] **Outbound SIP Dialing Engine**: Ability for the agent to initiate outbound calls via LiveKit SIP dispatch (`backend/telephony/outbound.py`).
 
 ---
 

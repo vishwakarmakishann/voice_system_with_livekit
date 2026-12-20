@@ -1,0 +1,66 @@
+# LiveKit SIP Gateway Configuration Template
+# Replaces Pipecat's custom Plivo WebSocket bridges with native, zero-latency SIP trunks.
+#
+# Documentation: https://docs.livekit.io/sip/
+
+# -----------------------------------------------------------------------------
+# 1. Inbound SIP Trunk (Plivo / Twilio / Telnyx / Carrier)
+# -----------------------------------------------------------------------------
+# Represents numbers purchased on your carrier that accept merchant incoming calls.
+inbound_trunk:
+  name: "Mswipe Inbound Trunk"
+  # Numbers purchased from carrier in E.164 format (e.g. +91 1800 XXX XXXX or DID)
+  numbers:
+    - "+9118001022699"
+    - "+912248881234"
+  # Allowed carrier IP ranges for SIP signaling (RFC 3261)
+  # Examples:
+  # Plivo: 52.88.195.96/27, 52.88.195.128/27
+  # Twilio: 54.172.60.0/23, 54.244.51.0/24
+  allowed_addresses:
+    - "0.0.0.0/0"  # Restrict to your carrier's CIDR blocks in production
+
+  # Optional SIP Digest Authentication (if carrier uses SIP credentials instead of IP ACL)
+  auth_username: "${SIP_TRUNK_USERNAME}"
+  auth_password: "${SIP_TRUNK_PASSWORD}"
+
+# -----------------------------------------------------------------------------
+# 2. Dispatch Rules (Call Routing into LiveKit Rooms)
+# -----------------------------------------------------------------------------
+# Dictates how incoming telephone calls are routed to an agent room.
+dispatch_rules:
+  - name: "Mswipe Merchant Voice Support Inbound"
+    # Matches calls directed to our primary merchant support DID
+    rule:
+      dispatch_rule_individual:
+        room_prefix: "sip-inbound-"
+        # Automatically names the room: 'sip-inbound-+919820012345'
+        # Sets participant identity to: 'sip_+919820012345'
+        # Sets participant attributes:
+        #   sip.phoneNumber: "+919820012345"
+        #   sip.callID: "<SIP-Call-ID-UUID>"
+        #   sip.trunkID: "<Trunk-ID>"
+
+# -----------------------------------------------------------------------------
+# 3. Outbound SIP Trunk
+# -----------------------------------------------------------------------------
+# Used for proactive callbacks, scheduled merchant notifications, and automated billing.
+outbound_trunk:
+  name: "Mswipe Outbound Carrier Trunk"
+  address: "sip.carrier.com"  # e.g. phone.plivo.com or sip.telnyx.com
+  transport: "SIP_TRANSPORT_AUTO"  # AUTO, UDP, TCP, or TLS
+  numbers:
+    - "+9118001022699"
+  auth_username: "${SIP_OUTBOUND_USERNAME}"
+  auth_password: "${SIP_OUTBOUND_PASSWORD}"
+
+# -----------------------------------------------------------------------------
+# 4. Media & Codec Settings
+# -----------------------------------------------------------------------------
+# LiveKit SIP Gateway handles kernel-level G.711 PCMU/PCMA 8kHz <-> Opus 48kHz transcoding.
+media:
+  codecs:
+    - "PCMU"
+    - "PCMA"
+    - "OPUS"
+  encryption: "SIP_MEDIA_ENCRYPT_ALLOW"

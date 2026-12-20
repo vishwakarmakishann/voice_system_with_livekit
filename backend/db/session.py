@@ -190,6 +190,31 @@ async def init_db(engine: AsyncEngine | None = None) -> bool:
             await conn.execute(
                 text("ALTER TABLE voice_call_sessions ADD COLUMN IF NOT EXISTS unresolved_reason TEXT;")
             )
+            # Idempotent migrations for SIP Telephony and Caller Identity
+            await conn.execute(
+                text("ALTER TABLE voice_call_sessions ADD COLUMN IF NOT EXISTS call_type VARCHAR(32) DEFAULT 'web_console';")
+            )
+            await conn.execute(
+                text("ALTER TABLE voice_call_sessions ADD COLUMN IF NOT EXISTS caller_phone VARCHAR(64);")
+            )
+            await conn.execute(
+                text("ALTER TABLE voice_call_sessions ADD COLUMN IF NOT EXISTS merchant_id VARCHAR(64);")
+            )
+            await conn.execute(
+                text("ALTER TABLE voice_call_sessions ADD COLUMN IF NOT EXISTS merchant_name VARCHAR(255);")
+            )
+            await conn.execute(
+                text("ALTER TABLE voice_call_sessions ADD COLUMN IF NOT EXISTS sip_call_id VARCHAR(255);")
+            )
+            await conn.execute(
+                text("CREATE INDEX IF NOT EXISTS ix_voice_call_call_type ON voice_call_sessions(call_type);")
+            )
+            await conn.execute(
+                text("CREATE INDEX IF NOT EXISTS ix_voice_call_caller_phone ON voice_call_sessions(caller_phone);")
+            )
+            await conn.execute(
+                text("CREATE INDEX IF NOT EXISTS ix_voice_call_merchant_id ON voice_call_sessions(merchant_id);")
+            )
         logger.info("PostgreSQL voice database schema initialized successfully.")
         return True
     except Exception:

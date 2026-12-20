@@ -21,10 +21,25 @@ class VoiceDatabaseListener:
     Ensures zero audio jitter by running all database writes in background tasks.
     """
 
-    def __init__(self, session_id: str, room_name: str, caller_identity: str) -> None:
+    def __init__(
+        self,
+        session_id: str,
+        room_name: str,
+        caller_identity: str,
+        call_type: str = "web_console",
+        caller_phone: str | None = None,
+        merchant_id: str | None = None,
+        merchant_name: str | None = None,
+        sip_call_id: str | None = None,
+    ) -> None:
         self.session_id = session_id
         self.room_name = room_name
         self.caller_identity = caller_identity
+        self.call_type = call_type
+        self.caller_phone = caller_phone
+        self.merchant_id = merchant_id
+        self.merchant_name = merchant_name
+        self.sip_call_id = sip_call_id
         self.turn_counter = 0
         self.start_time = time.time()
         self.latencies: list[float] = []
@@ -40,11 +55,35 @@ class VoiceDatabaseListener:
         llm_provider: str | None = None,
         tts_provider: str | None = None,
         vad_provider: str | None = None,
+        call_type: str | None = None,
+        caller_phone: str | None = None,
+        merchant_id: str | None = None,
+        merchant_name: str | None = None,
+        sip_call_id: str | None = None,
     ) -> None:
         """Schedule session initialization in the background."""
+        if call_type is not None:
+            self.call_type = call_type
+        if caller_phone is not None:
+            self.caller_phone = caller_phone
+        if merchant_id is not None:
+            self.merchant_id = merchant_id
+        if merchant_name is not None:
+            self.merchant_name = merchant_name
+        if sip_call_id is not None:
+            self.sip_call_id = sip_call_id
+
         asyncio.create_task(
             self._async_session_started(
-                stt_provider, llm_provider, tts_provider, vad_provider
+                stt_provider,
+                llm_provider,
+                tts_provider,
+                vad_provider,
+                self.call_type,
+                self.caller_phone,
+                self.merchant_id,
+                self.merchant_name,
+                self.sip_call_id,
             )
         )
 
@@ -54,6 +93,11 @@ class VoiceDatabaseListener:
         llm_provider: str | None,
         tts_provider: str | None,
         vad_provider: str | None,
+        call_type: str,
+        caller_phone: str | None,
+        merchant_id: str | None,
+        merchant_name: str | None,
+        sip_call_id: str | None,
     ) -> None:
         try:
             async with async_session_scope() as session:
@@ -68,6 +112,11 @@ class VoiceDatabaseListener:
                     llm_provider=llm_provider,
                     tts_provider=tts_provider,
                     vad_provider=vad_provider,
+                    call_type=call_type,
+                    caller_phone=caller_phone,
+                    merchant_id=merchant_id,
+                    merchant_name=merchant_name,
+                    sip_call_id=sip_call_id,
                 )
                 self._session_initialized = True
         except Exception:

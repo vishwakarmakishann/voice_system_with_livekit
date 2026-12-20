@@ -34,8 +34,13 @@ class CallRepository:
         llm_provider: str | None = None,
         tts_provider: str | None = None,
         vad_provider: str | None = None,
+        call_type: str = "web_console",
+        caller_phone: str | None = None,
+        merchant_id: str | None = None,
+        merchant_name: str | None = None,
+        sip_call_id: str | None = None,
     ) -> VoiceCallSessionRecord:
-        """Create session record if not exists, or return existing."""
+        """Create session record if not exists, or return existing with telephony fields."""
         stmt = select(VoiceCallSessionRecord).where(
             VoiceCallSessionRecord.session_id == session_id
         )
@@ -51,11 +56,35 @@ class CallRepository:
                 llm_provider=llm_provider,
                 tts_provider=tts_provider,
                 vad_provider=vad_provider,
+                call_type=call_type,
+                caller_phone=caller_phone,
+                merchant_id=merchant_id,
+                merchant_name=merchant_name,
+                sip_call_id=sip_call_id,
                 status="active",
                 started_at=utcnow(),
             )
             self.session.add(record)
             await self.session.flush()
+        else:
+            updated = False
+            if call_type and record.call_type == "web_console" and call_type != "web_console":
+                record.call_type = call_type
+                updated = True
+            if caller_phone and not record.caller_phone:
+                record.caller_phone = caller_phone
+                updated = True
+            if merchant_id and not record.merchant_id:
+                record.merchant_id = merchant_id
+                updated = True
+            if merchant_name and not record.merchant_name:
+                record.merchant_name = merchant_name
+                updated = True
+            if sip_call_id and not record.sip_call_id:
+                record.sip_call_id = sip_call_id
+                updated = True
+            if updated:
+                await self.session.flush()
 
         return record
 
